@@ -1,8 +1,9 @@
 import WaterBlock from '@blocks/water-block'
 import Experience from '@experience'
+import { dispose } from '@utils/dispose'
 import Random from '@utils/random'
 import gsap from 'gsap'
-import { CatmullRomCurve3, Vector3 } from 'three'
+import Path from './path'
 
 export default class Ship {
   constructor(radius) {
@@ -10,58 +11,48 @@ export default class Ship {
     this.resources = this.experience.resources
     this.time = this.experience.time
     this.scene = this.experience.scene
+    this.path = new Path(radius, 0.005)
+
+    this.name = Random.oneOf('ship', 'boat')
+    this.scale = this.name === 'ship' ? 0.2 : 0.005
+    this.rotationOffset = this.name === 'ship' ? 0 : -Math.PI * 0.5
+    this.elevationOffset = this.name === 'ship' ? 0.05 : 0.1
 
     this.setMesh()
-    this.setPath(radius)
     this.init()
   }
 
   init() {
-    gsap.to(this.mesh.material, { opacity: 1, duration: 2 })
+    this.mesh.traverse(child => {
+      if (child.isMesh) {
+        gsap.to(child.material, { opacity: 1, duration: 2 })
+      }
+    })
   }
 
   setMesh() {
-    this.mesh = this.resources.items.unitShipLarge.scene.children.at(0).clone()
-    this.mesh.material.transparent = true
-    this.mesh.material.opacity = 0
+    this.mesh = this.resources.items[this.name].scene.children.at(0).clone()
+    this.mesh.traverse(child => {
+      if (child.isMesh) {
+        child.material.transparent = true
+        child.material.opacity = 0
+      }
+    })
+    this.mesh.scale.setScalar(this.scale)
     this.scene.add(this.mesh)
   }
 
-  setPath(radius) {
-    const pointCount = 8
-    this.pathPoints = []
-
-    for (let i = 0; i < pointCount; i++) {
-      const angle = (i / pointCount) * Math.PI * 2 // Loops around a full circle (0 to 2π) divided into pointCount
-      const r = Random.float({ min: radius + 6, max: radius + 8 })
-      const x = Math.cos(angle) * r
-      const z = Math.sin(angle) * r
-      this.pathPoints.push(new Vector3(x, 0, z))
-    }
-
-    this.pathPoints.push(this.pathPoints[0].clone())
-
-    this.curve = new CatmullRomCurve3(this.pathPoints, true)
-    this.curve.arcLengthDivisions = 200
-    this.pathProgress = 0
-  }
-
   update() {
-    const speed = 0.005
-    this.pathProgress = (this.pathProgress + this.time.delta * speed) % 1
+    const { position, angle } = this.path.update()
 
-    const position = this.curve.getPointAt(this.pathProgress)
     this.mesh.position.copy(position)
-    this.mesh.position.y = WaterBlock.getElevation(position, this.time.elapsed) + 0.1
-
-    const tangent = this.curve.getTangentAt(this.pathProgress)
-    const angle = Math.atan2(tangent.x, tangent.z)
-    this.mesh.rotation.y = angle + Math.PI * 0.5
+    this.mesh.position.y =
+      WaterBlock.getElevation(position, this.time.elapsed) + this.elevationOffset
+    this.mesh.rotation.y = angle + this.rotationOffset
   }
 
   dispose() {
-    this.mesh.geometry.dispose()
-    this.mesh.material.dispose()
+    dispose(this.mesh)
     this.scene.remove(this.mesh)
     delete this.mesh
     delete this.pathPoints

@@ -17,19 +17,22 @@ export default class Loading {
     Loading.instance = this
 
     this.element = document.querySelector('.loading')
+    this.title = this.element.querySelector('.title')
+    this.spinner = this.element.querySelector('.spinner')
+
     this.start()
   }
 
   start() {
     return gsap
       .timeline()
-      .to('.spinner', {
+      .to(this.spinner, {
         scale: 1,
         duration: 0.5,
         ease: 'back.out',
       })
       .to(
-        '.title',
+        this.title,
         {
           scale: 1,
           duration: 0.5,
@@ -37,7 +40,7 @@ export default class Loading {
         },
         '<+0.2',
       )
-      .to('.spinner', {
+      .to(this.spinner, {
         rotation: '+=30',
         duration: 0.5,
         ease: 'back.inOut',
@@ -46,28 +49,13 @@ export default class Loading {
       })
   }
 
-  stop() {
-    return gsap
-      .timeline()
-      .to('.loading', { opacity: 0 })
-      .to('.spinner', {
-        scale: 0,
-        duration: 0.5,
-        ease: 'back.in',
-      })
-      .to(
-        '.title',
-        {
-          scale: 0,
-          duration: 0.5,
-          ease: 'back.in',
-        },
-        '<+0.2',
-      )
-  }
+  async stop() {
+    await gsap.to(this.element, {
+      scale: 0,
+      duration: 0.5,
+      ease: 'back.in',
+    })
 
-  async ready() {
-    await this.stop()
     this.dispose()
   }
 
